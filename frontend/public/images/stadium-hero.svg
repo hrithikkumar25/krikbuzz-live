@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" fill="none">
+  <defs>
+    <radialGradient id="skyGlow" cx="50%" cy="20%" r="75%">
+      <stop offset="0%" stop-color="#14294A"/>
+      <stop offset="55%" stop-color="#091224"/>
+      <stop offset="100%" stop-color="#04070F"/>
+    </radialGradient>
+    <linearGradient id="beamLeft" x1="180" y1="70" x2="800" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A3E635" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#04070F" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamRight" x1="1420" y1="70" x2="800" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.30"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#04070F" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="turf" cx="50%" cy="55%" r="60%">
+      <stop offset="0%" stop-color="#15803D" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#065F46" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#04070F" stop-opacity="0.95"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="720" fill="url(#skyGlow)"/>
+
+  <!-- Stadium Bowl Silhouette -->
+  <path d="M0 440 Q800 320 1600 440 L1600 720 L0 720 Z" fill="#070C18"/>
+  <path d="M40 465 Q800 355 1560 465" stroke="#1E293B" stroke-width="2" fill="none"/>
+  <path d="M80 495 Q800 390 1520 495" stroke="#1E293B" stroke-width="1.5" fill="none"/>
+
+  <!-- Floodlight Towers -->
+  <rect x="155" y="45" width="50" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="1395" y="45" width="50" height="18" rx="4" fill="#E2E8F0"/>
+  <line x1="180" y1="63" x2="180" y2="390" stroke="#334155" stroke-width="6"/>
+  <line x1="1420" y1="63" x2="1420" y2="390" stroke="#334155" stroke-width="6"/>
+
+  <!-- Floodlight Beams -->
+  <polygon points="165,63 195,63 1150,620 420,620" fill="url(#beamLeft)"/>
+  <polygon points="1405,63 1435,63 1180,620 450,620" fill="url(#beamRight)"/>
+
+  <!-- Lush Outfield & Pitch -->
+  <ellipse cx="800" cy="610" rx="760" ry="160" fill="url(#turf)"/>
+  <ellipse cx="800" cy="610" rx="640" ry="125" stroke="#A3E635" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="10 10"/>
+  <polygon points="755,535 845,535 895,685 705,685" fill="#A16207" fill-opacity="0.32" stroke="#FDE68A" stroke-opacity="0.28" stroke-width="1.5"/>
+</svg>

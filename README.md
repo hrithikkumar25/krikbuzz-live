@@ -1,0 +1,139 @@
+# KRIKBUZZ LIVE — The Pulse of Cricket
+
+**Core positioning:** Live Cricket + AI Intelligence + Fan-Powered Experience.
+
+Krikbuzz Live is a full-stack real-time cricket match centre built with **Java 21 + Spring Boot 3**, **PostgreSQL + Flyway**, **Native WebSockets** (with sequence-based event replay), **Google Gemini AI**, and **React + Vite + Tailwind CSS + Three.js**.
+
+---
+
+## Features Implemented
+
+- **Authentication & RBAC:** JWT Bearer authentication, BCrypt password hashing, `FAN` and `ADMIN` roles enforced by Spring Security (`SecurityConfig` + `@PreAuthorize`), environment-driven initial admin provisioning, **Email One-Time Password (OTP)** login (`POST /api/auth/otp/request`, `POST /api/auth/otp/verify`), and **Google Sign-In** (`POST /api/auth/google`).
+- **Live Cricket Match Centre:** Real-time scoreboard, current striker/non-striker, bowler figures, partnership, last 6 deliveries, run rate, required run rate, win probability estimate, full batting/bowling scorecard with Fall of Wickets, and Recharts over-by-over statistics—all calculated from persisted deliveries.
+- **3D Stadium & CV Analytics Arena (`3D ARENA` tab):** Three.js / React Three Fiber PBR cricket stadium with 6 broadcast camera angles and glowing ball-tracking trajectory & landing-zone overlays (clearly labeled as simulated visual estimates derived from persisted deliveries), plus a `GLTFLoader` skeletal rig slot for optional `.glb` athlete models.
+- **Player Profiles:** Live player batting, bowling, and impact telemetry (`GET /api/players`, `GET /api/players/{id}`) accessible from Trending Players, Match Centre, and Scorecard.
+- **Ball-by-Ball Match Simulator (`demo`):** Runs every 3 seconds (`@Scheduled`), persists every delivery to PostgreSQL with strictly increasing `seq_no`, handles legal balls, wides, no-balls, byes/leg-byes, wickets, strike rotation, over completion, innings transitions, and automatic demo loop restart after completion.
+- **Real-Time WebSocket Engine (`/ws?matchId=demo&since=0`):** Broadcasts `BALL`, `AI_COMMENTARY`, `CHAT`, `REACTION`, `PREDICTION_SETTLED`, `FAN_COMMENTARY`, `COMMENTARY_VOTE`, and `MATCH_RESET` events; replays missed deliveries in ascending `seq_no` order on reconnect.
+- **Prediction Arena & Leaderboard:** Over-by-over run bucket predictions (`0-5`, `6-10`, `11+`), automatic lock when an over starts, exact (10 pts) / adjacent (3 pts) scoring, and global/match leaderboards.
+- **Fan Zone:** Live AI-moderated chat (max 5 msgs / 10s, HTTP 422 on abuse), Stadium Roar Meter (`FIRE`, `SHOCK`, `HEART`, `LAUGH`, `SLEEPY` + Crowd Pulse %), and Fan Commentary Battle with single-vote enforcement.
+- **Match Time Machine:** Scrub through any persisted delivery sequence number (including deep-linking from Most Exciting Moments) to inspect exact historical score, commentary, and match situation.
+- **AI Match Intelligence Centre:** Asynchronous Gemini ball commentary (`@Async`), Ask the Match grounded in PostgreSQL context, deterministic Hidden Hero Detector, and AI Match Summary with graceful fallback when `GEMINI_API_KEY` is unset or unavailable.
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 18, Vite, Tailwind CSS, React Router, Axios, Framer Motion, Recharts, Lucide React, Three.js (`@react-three/fiber`, `@react-three/drei`)
+- **Backend:** Java 21, Spring Boot 3.3.5, Spring Security, Spring Data JPA, Hibernate, Flyway, JJWT, Spring WebSocket
+- **Database:** PostgreSQL 16 / 18 (H2 in PostgreSQL mode for automated tests)
+- **AI:** Google Gemini API (`gemini-2.0-flash`)
+- **Infrastructure:** Docker, Docker Compose, Nginx
+
+---
+
+## Prerequisites
+
+For **Docker Compose**:
+- Docker Desktop (includes Docker Engine + Docker Compose)
+
+For **Manual Local Run**:
+- Java 21 (JDK 21)
+- Apache Maven 3.9+
+- Node.js 18+ / 20+ and npm
+- PostgreSQL 16 or 18
+
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` (and `frontend/.env.example` to `frontend/.env` for local Vite development):
+
+| Variable | Description | Default / Placeholder |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/krikbuzz` |
+| `DATABASE_USERNAME` | PostgreSQL username | `krikbuzz` |
+| `DATABASE_PASSWORD` | PostgreSQL password | `krikbuzz_dev_password` |
+| `JWT_SECRET` | HMAC-SHA256 signing secret (64+ chars recommended) | Dev fallback in `application.yml` |
+| `JWT_EXPIRATION_MS` | JWT lifetime in milliseconds | `86400000` |
+| `ADMIN_BOOTSTRAP_EMAIL` | Initial admin email | `admin@krikbuzz.live` |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Initial admin password (set to provision admin) | Empty (skipped if unset) |
+| `ADMIN_BOOTSTRAP_NAME` | Initial admin display name | `Krikbuzz Admin` |
+| `GEMINI_API_KEY` | Google Gemini API key (optional; deterministic fallback if unset) | `your-gemini-api-key-here` |
+| `GEMINI_MODEL` | Gemini model name | `gemini-2.0-flash` |
+| `GOOGLE_CLIENT_ID` | Google OAuth Web Client ID for backend ID token verification | `your-google-client-id.apps.googleusercontent.com` |
+| `REDIS_ENABLED` | Enable Redis config | `false` |
+| `REDIS_URL` | Redis connection URL | `redis://localhost:6379` |
+| `FRONTEND_URL` | Allowed CORS origin(s) | `http://localhost:5173` |
+| `SIMULATOR_AUTO_START` | Auto-run `demo` simulator every 3s | `true` |
+| `SIMULATOR_AUTO_RESTART_DEMO` | Auto-restart `demo` match after completion | `true` |
+| `SIMULATOR_INTERVAL_MS` | Simulator tick interval in ms | `3000` |
+| `VITE_API_BASE_URL` | Frontend API base URL (leave empty in dev to use Vite proxy) | `http://localhost:8080` (Docker) / empty (dev) |
+| `VITE_WS_BASE_URL` | Frontend WebSocket base URL (leave empty in dev to use Vite proxy) | `ws://localhost:8080` (Docker) / empty (dev) |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Web Client ID for Google Identity Services | `your-google-client-id.apps.googleusercontent.com` |
+
+---
+
+## Database Setup & Flyway Migrations
+
+1. Create the PostgreSQL user and database (for manual local runs):
+   ```sql
+   CREATE USER krikbuzz WITH PASSWORD 'krikbuzz_dev_password';
+   CREATE DATABASE krikbuzz OWNER krikbuzz;
+   ```
+2. Flyway runs all migrations automatically on Spring Boot startup (`classpath:db/migration`):
+   - `V1__init_schema.sql`: Creates 14 core relational tables, foreign keys, unique constraints, and indexes.
+   - `V2__seed_demo_match.sql`: Seeds 4 teams (`IND`, `AUS`, `ENG`, `RSA`), 28 players, the `demo` live match + Innings 1, and 2 upcoming/completed demo fixtures.
+   - `V3__otp_and_oauth.sql`: Creates `otp_tokens` table for Email OTP authentication.
+   - `V4__match_last_seq.sql`: Adds `last_seq_no` column to `matches` so WebSocket delivery sequence numbers remain strictly increasing across demo restarts.
+
+---
+
+## Running Locally
+
+### Option 1: Docker Compose (Recommended)
+```bash
+cp .env.example .env
+docker compose up --build
+```
+- Frontend: `http://localhost:5173`
+- Backend Health Check: `http://localhost:8080/api/health`
+
+### Option 2: Manual Local Run
+1. Start PostgreSQL and ensure the `krikbuzz` database exists.
+2. Start the Spring Boot backend:
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+3. Start the React + Vite frontend:
+   ```bash
+   cd frontend
+   cp .env.example .env
+   npm install
+   npm run dev -- --port 5173
+   ```
+4. Open `http://localhost:5173/`.
+
+---
+
+## Running Tests & Builds
+
+### Backend (JUnit 5 + Mockito + Spring Boot Test)
+```bash
+cd backend
+mvn test
+```
+
+### Frontend Production Build
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## Deployment Guide
+
+- **Frontend (Vercel):** Deploy `frontend/` with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`. Set `VITE_API_BASE_URL`, `VITE_WS_BASE_URL`, and `VITE_GOOGLE_CLIENT_ID`.
+- **Backend (Railway / Render):** Deploy `backend/` using `backend/Dockerfile`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, and `FRONTEND_URL`. Ensure WebSocket support is enabled.
+- **Database:** Managed PostgreSQL (Neon, Supabase, Railway Postgres, or Render Postgres). Flyway runs `V1`–`V4` automatically on startup.
