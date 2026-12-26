@@ -34,8 +34,8 @@ export function useMatchWebSocket(matchId, { onBall, onAiCommentary, onChat, onR
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          if (data.type === 'BALL' && data.delivery) {
-            const seq = Number(data.seqNo ?? data.delivery.seqNo);
+          if (data.type === 'ball' && data.delivery) {
+            const seq = Number(data.seq ?? data.seqNo ?? data.delivery.seqNo);
             if (seenSeqsRef.current.has(seq)) {
               return;
             }

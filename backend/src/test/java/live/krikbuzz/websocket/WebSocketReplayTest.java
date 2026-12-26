@@ -44,31 +44,43 @@ class WebSocketReplayTest {
     }
 
     @Test
-    void reconnectReplaysMissedDeliveriesInOrder() throws Exception {
+    void reconnectReplaysMissedDeliveriesInOrderAndStreamsLiveBallEvents() throws Exception {
         // Generate 3 deliveries before WS client connects
         DeliveryDto d1 = simulatorService.stepMatch("demo", CricketOutcome.runs(1));
         DeliveryDto d2 = simulatorService.stepMatch("demo", CricketOutcome.runs(4));
         DeliveryDto d3 = simulatorService.stepMatch("demo", CricketOutcome.runs(6));
 
         List<Long> receivedSeqs = new ArrayList<>();
-        CountDownLatch latch = new CountDownLatch(2);
+        List<String> receivedTypes = new ArrayList<>();
+        CountDownLatch replayLatch = new CountDownLatch(2);
+        CountDownLatch liveLatch = new CountDownLatch(3);
 
         StandardWebSocketClient client = new StandardWebSocketClient();
         WebSocketSession session = client.execute(new TextWebSocketHandler() {
             @Override
             protected void handleTextMessage(WebSocketSession s, TextMessage message) throws Exception {
                 JsonNode node = objectMapper.readTree(message.getPayload());
-                if ("BALL".equals(node.path("type").asText())) {
-                    receivedSeqs.add(node.path("seqNo").asLong());
-                    latch.countDown();
+                if ("ball".equals(node.path("type").asText())) {
+                    assertThat(node.has("seq")).isTrue();
+                    assertThat(node.path("seq").isIntegralNumber()).isTrue();
+                    receivedTypes.add(node.path("type").asText());
+                    receivedSeqs.add(node.path("seq").asLong());
+                    replayLatch.countDown();
+                    liveLatch.countDown();
                 }
             }
         }, "ws://localhost:" + port + "/ws?matchId=demo&since=" + d1.seqNo()).get(5, TimeUnit.SECONDS);
 
-        boolean completed = latch.await(5, TimeUnit.SECONDS);
+        boolean replayed = replayLatch.await(5, TimeUnit.SECONDS);
+        assertThat(replayed).isTrue();
+
+        // Trigger 1 live ball after replay completes
+        DeliveryDto d4 = simulatorService.stepMatch("demo", CricketOutcome.runs(2));
+        boolean liveReceived = liveLatch.await(5, TimeUnit.SECONDS);
         session.close();
 
-        assertThat(completed).isTrue();
-        assertThat(receivedSeqs).containsExactly(d2.seqNo(), d3.seqNo());
+        assertThat(liveReceived).isTrue();
+        assertThat(receivedTypes).containsExactly("ball", "ball", "ball");
+        assertThat(receivedSeqs).containsExactly(d2.seqNo(), d3.seqNo(), d4.seqNo());
     }
 }

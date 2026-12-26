@@ -50,9 +50,9 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
                 long lastSent = since;
                 for (DeliveryDto dto : missed) {
                     Map<String, Object> payload = Map.of(
-                            "type", "BALL",
+                            "type", "ball",
                             "matchId", matchId,
-                            "seqNo", dto.seqNo(),
+                            "seq", dto.seqNo(),
                             "replay", true,
                             "delivery", dto
                     );
@@ -93,7 +93,8 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        Long eventSeq = event.get("seqNo") instanceof Number n ? n.longValue() : null;
+        Object seqObj = event.get("seq") != null ? event.get("seq") : event.get("seqNo");
+        Long eventSeq = seqObj instanceof Number n ? n.longValue() : null;
         String type = String.valueOf(event.get("type"));
 
         for (WebSocketSession session : sessions) {
@@ -103,7 +104,7 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
             }
             synchronized (session) {
                 try {
-                    if ("BALL".equals(type) && eventSeq != null) {
+                    if ("ball".equals(type) && eventSeq != null) {
                         long last = sessionLastSeq.getOrDefault(session.getId(), 0L);
                         if (eventSeq <= last) {
                             continue;

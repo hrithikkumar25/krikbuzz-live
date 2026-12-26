@@ -264,9 +264,9 @@ public class CricketSimulatorService {
         MatchDtos.ScoreboardDto scoreboard = matchService.getScoreboard(matchId);
 
         broadcaster.broadcast(matchId, Map.of(
-                "type", "BALL",
+                "type", "ball",
                 "matchId", matchId,
-                "seqNo", dto.seqNo(),
+                "seq", dto.seqNo(),
                 "replay", false,
                 "delivery", dto,
                 "scoreboard", scoreboard
