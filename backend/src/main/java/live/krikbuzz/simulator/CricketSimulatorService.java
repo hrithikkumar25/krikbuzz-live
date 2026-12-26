@@ -14,8 +14,6 @@ import live.krikbuzz.repository.MatchRepository;
 import live.krikbuzz.service.MatchService;
 import live.krikbuzz.entity.Player;
 import live.krikbuzz.repository.PlayerRepository;
-import live.krikbuzz.repository.PredictionRepository;
-import live.krikbuzz.repository.PredictionResultRepository;
 import live.krikbuzz.websocket.MatchEventBroadcaster;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.*;
@@ -40,24 +39,23 @@ public class CricketSimulatorService {
     private final InningsRepository inningsRepository;
     private final DeliveryRepository deliveryRepository;
     private final PlayerRepository playerRepository;
-    private final PredictionRepository predictionRepository;
-    private final PredictionResultRepository predictionResultRepository;
     private final MatchService matchService;
+    private final MatchResetService matchResetService;
+    private final TransactionTemplate transactionTemplate;
     private final MatchEventBroadcaster broadcaster;
     private final ApplicationEventPublisher eventPublisher;
     private final boolean autoStart;
     private final boolean autoRestartDemo;
     private final AtomicBoolean tickRunning = new AtomicBoolean(false);
-    private final Object resetLock = new Object();
 
     public CricketSimulatorService(
             MatchRepository matchRepository,
             InningsRepository inningsRepository,
             DeliveryRepository deliveryRepository,
             PlayerRepository playerRepository,
-            PredictionRepository predictionRepository,
-            PredictionResultRepository predictionResultRepository,
             MatchService matchService,
+            MatchResetService matchResetService,
+            TransactionTemplate transactionTemplate,
             MatchEventBroadcaster broadcaster,
             ApplicationEventPublisher eventPublisher,
             @Value("${krikbuzz.simulator.auto-start:true}") boolean autoStart,
@@ -67,9 +65,9 @@ public class CricketSimulatorService {
         this.inningsRepository = inningsRepository;
         this.deliveryRepository = deliveryRepository;
         this.playerRepository = playerRepository;
-        this.predictionRepository = predictionRepository;
-        this.predictionResultRepository = predictionResultRepository;
         this.matchService = matchService;
+        this.matchResetService = matchResetService;
+        this.transactionTemplate = transactionTemplate;
         this.broadcaster = broadcaster;
         this.eventPublisher = eventPublisher;
         this.autoStart = autoStart;
@@ -81,17 +79,21 @@ public class CricketSimulatorService {
         if (!autoStart) {
             return;
         }
+        runTickOnce();
+    }
+
+    public void runTickOnce() {
         if (!tickRunning.compareAndSet(false, true)) {
             return;
         }
         try {
             if (autoRestartDemo) {
-                ensureDemoLiveIfCompleted();
+                matchResetService.ensureDemoLiveIfCompleted();
             }
             List<Match> activeMatches = matchRepository.findBySimulatorRunningTrueAndStatus("LIVE");
             for (Match match : activeMatches) {
                 try {
-                    stepMatch(match.getId(), null);
+                    transactionTemplate.executeWithoutResult(status -> stepMatch(match.getId(), null));
                 } catch (Exception e) {
                     log.error("Simulator tick failed for match {}: {}", match.getId(), e.getMessage(), e);
                 }
@@ -101,16 +103,8 @@ public class CricketSimulatorService {
         }
     }
 
-    @Transactional
     public void ensureDemoLiveIfCompleted() {
-        synchronized (resetLock) {
-            matchRepository.findById("demo").ifPresent(demo -> {
-                if ("COMPLETED".equals(demo.getStatus())) {
-                    log.info("Auto-restarting completed 'demo' match (preserving lastSeqNo={})", demo.getLastSeqNo());
-                    resetMatch(demo);
-                }
-            });
-        }
+        matchResetService.ensureDemoLiveIfCompleted();
     }
 
     @Transactional
@@ -138,7 +132,7 @@ public class CricketSimulatorService {
                     stepMatch(matchId, null);
                 }
             }
-            case "RESET" -> resetMatch(match);
+            case "RESET" -> matchResetService.resetMatch(match.getId());
             default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ACTION", "Unsupported simulator action: " + action);
         }
         return matchService.getMatchSummary(matchId);
@@ -318,49 +312,6 @@ public class CricketSimulatorService {
                 match.setWinnerTeam(completedInnings.getBowlingTeam());
                 match.setResultSummary(completedInnings.getBowlingTeam().getName() + " won by " + margin + " runs");
             }
-        }
-    }
-
-    private void resetMatch(Match match) {
-        synchronized (resetLock) {
-            predictionResultRepository.deleteByMatchId(match.getId());
-            predictionResultRepository.flush();
-            predictionRepository.deleteByMatchId(match.getId());
-            predictionRepository.flush();
-            deliveryRepository.deleteByMatchId(match.getId());
-            deliveryRepository.flush();
-            List<Innings> existing = inningsRepository.findByMatchIdOrderByInningsNumberAsc(match.getId());
-            inningsRepository.deleteAll(existing);
-            inningsRepository.flush();
-
-            List<Player> team1Squad = playerRepository.findByTeamIdOrderByBattingOrderAsc(match.getTeam1().getId());
-            List<Player> team2Squad = playerRepository.findByTeamIdOrderByBattingOrderAsc(match.getTeam2().getId());
-
-            Innings first = new Innings();
-            first.setMatch(match);
-            first.setInningsNumber(1);
-            first.setBattingTeam(match.getTeam1());
-            first.setBowlingTeam(match.getTeam2());
-            first.setStriker(team1Squad.get(0));
-            first.setNonStriker(team1Squad.get(1));
-            first.setCurrentBowler(pickOpeningBowler(team2Squad));
-            inningsRepository.save(first);
-
-            match.setStatus("LIVE");
-            match.setCurrentInnings(1);
-            match.setTargetRuns(null);
-            match.setWinnerTeam(null);
-            match.setResultSummary(null);
-            match.setSimulatorRunning(true);
-            match.setUpdatedAt(Instant.now());
-            matchRepository.save(match);
-            matchRepository.flush();
-
-            broadcaster.broadcast(match.getId(), Map.of(
-                    "type", "MATCH_RESET",
-                    "matchId", match.getId(),
-                    "scoreboard", matchService.getScoreboard(match.getId())
-            ));
         }
     }
 

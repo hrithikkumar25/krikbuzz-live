@@ -12,7 +12,11 @@ import live.krikbuzz.dto.response.PredictionDtos;
 import live.krikbuzz.service.PredictionService;
 import live.krikbuzz.entity.Role;
 import live.krikbuzz.entity.User;
+import live.krikbuzz.repository.ChatMessageRepository;
+import live.krikbuzz.repository.DeliveryRepository;
+import live.krikbuzz.repository.PredictionRepository;
 import live.krikbuzz.repository.UserRepository;
+import live.krikbuzz.service.ChatService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +51,18 @@ class CricketSimulatorTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ChatService chatService;
+
+    @Autowired
+    private ChatMessageRepository chatMessageRepository;
+
+    @Autowired
+    private DeliveryRepository deliveryRepository;
+
+    @Autowired
+    private PredictionRepository predictionRepository;
 
     @BeforeEach
     void resetDemo() {
@@ -113,6 +129,7 @@ class CricketSimulatorTest {
         fan = userRepository.save(fan);
 
         predictionService.placePrediction("demo", fan, new PredictionDtos.PlacePredictionRequest(1, 1, "6-10"));
+        chatService.postMessage("demo", fan, "Keep this fan chat intact!");
         DeliveryDto beforeReset = simulatorService.stepMatch("demo", CricketOutcome.runs(4));
         long seqBeforeReset = beforeReset.seqNo();
 
@@ -121,16 +138,24 @@ class CricketSimulatorTest {
         demo.setSimulatorRunning(false);
         matchRepository.save(demo);
 
-        simulatorService.ensureDemoLiveIfCompleted();
+        // Invoke non-@Transactional runTickOnce() directly as the scheduler does
+        simulatorService.runTickOnce();
 
         Match restarted = matchRepository.findById("demo").orElseThrow();
         assertThat(restarted.getStatus()).isEqualTo("LIVE");
         assertThat(restarted.isSimulatorRunning()).isTrue();
         assertThat(restarted.getCurrentInnings()).isEqualTo(1);
 
-        DeliveryDto afterReset = simulatorService.stepMatch("demo", CricketOutcome.runs(1));
-        assertThat(afterReset.seqNo()).isGreaterThan(seqBeforeReset);
-        assertThat(afterReset.scoreAtBall()).isEqualTo(1);
+        // runTickOnce() both resets demo and bowls 1 new ball with strictly higher seqNo
+        assertThat(deliveryRepository.findByMatchIdOrderBySeqNoAsc("demo")).hasSize(1);
+        long firstNewSeq = deliveryRepository.findByMatchIdOrderBySeqNoAsc("demo").get(0).getSeqNo();
+        assertThat(firstNewSeq).isGreaterThan(seqBeforeReset);
+
+        // Old predictions cleared; chat & users preserved; other matches untouched
+        assertThat(predictionRepository.findByMatchIdAndUserIdOrderByCreatedAtDesc("demo", fan.getId())).isEmpty();
+        assertThat(chatMessageRepository.findTop50ByMatchIdOrderByCreatedAtDesc("demo")).isNotEmpty();
+        assertThat(userRepository.findById(fan.getId())).isPresent();
+        assertThat(matchRepository.findById("demo-result-1").orElseThrow().getStatus()).isEqualTo("COMPLETED");
 
         // Fan can place a new prediction for Innings 1 Over 2 after restart
         PredictionDtos.PredictionViewDto pred = predictionService.placePrediction(
