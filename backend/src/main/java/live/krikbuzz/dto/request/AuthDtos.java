@@ -35,21 +35,8 @@ public class AuthDtos {
             UserDto user
     ) {}
 
-    public record OtpRequest(
-            @NotBlank(message = "Email is required")
-            @Email(message = "Invalid email format")
-            String email
-    ) {}
-
-    public record OtpVerifyRequest(
-            @NotBlank(message = "Email is required")
-            @Email(message = "Invalid email format")
-            String email,
-
-            @NotBlank(message = "OTP is required")
-            @Size(min = 6, max = 6, message = "OTP must be 6 digits")
-            String otp,
-
-            String name
+    public record NeonAuthRequest(
+            @NotBlank(message = "Session token is required")
+            String token
     ) {}
 }

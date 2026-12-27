@@ -26,21 +26,6 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6379}
-  mail:
-    host: ${SMTP_HOST:}
-    port: ${SMTP_PORT:587}
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      mail:
-        smtp:
-          auth: ${SMTP_AUTH:true}
-          starttls:
-            enable: ${SMTP_STARTTLS_ENABLE:true}
-            required: ${SMTP_STARTTLS_ENABLE:true}
-          connectiontimeout: 10000
-          timeout: 10000
-          writetimeout: 10000
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
@@ -60,14 +45,11 @@ krikbuzz:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-2.0-flash}
     timeout-ms: 6000
-  otp:
-    expiry-seconds: ${OTP_EXPIRY_SECONDS:300}
-    cooldown-seconds: ${OTP_COOLDOWN_SECONDS:30}
-    max-attempts: ${OTP_MAX_ATTEMPTS:5}
-    from-email: ${MAIL_FROM:${SMTP_FROM:${SMTP_USERNAME:noreply@krikbuzz.live}}}
   simulator:
     auto-start: ${SIMULATOR_AUTO_START:true}
     auto-restart-demo: ${SIMULATOR_AUTO_RESTART_DEMO:true}
     interval-ms: ${SIMULATOR_INTERVAL_MS:3000}
   redis:
     enabled: ${REDIS_ENABLED:false}
+  neon-auth:
+    url: ${NEON_AUTH_URL:}

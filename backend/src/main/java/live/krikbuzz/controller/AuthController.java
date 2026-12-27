@@ -30,14 +30,9 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
-    @PostMapping("/otp/request")
-    public ResponseEntity<Map<String, Object>> requestOtp(@Valid @RequestBody AuthDtos.OtpRequest request) {
-        return ResponseEntity.ok(authService.requestOtp(request));
-    }
-
-    @PostMapping("/otp/verify")
-    public ResponseEntity<AuthDtos.AuthResponse> verifyOtp(@Valid @RequestBody AuthDtos.OtpVerifyRequest request) {
-        return ResponseEntity.ok(authService.verifyOtp(request));
+    @PostMapping("/neon")
+    public ResponseEntity<AuthDtos.AuthResponse> neonLogin(@Valid @RequestBody AuthDtos.NeonAuthRequest request) {
+        return ResponseEntity.ok(authService.loginWithNeon(request));
     }
 
     @PostMapping("/logout")

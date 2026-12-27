@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/client';
+import { neonAuthClient } from '../lib/neonAuth';
 
 const AuthContext = createContext(null);
 
@@ -45,19 +46,15 @@ export function AuthProvider({ children }) {
     return res.data.user;
   };
 
-  const requestOtp = async (email) => {
-    const res = await api.post('/auth/otp/request', { email });
-    return res.data;
-  };
-
-  const verifyOtp = async (email, otp, name) => {
-    const res = await api.post('/auth/otp/verify', { email, otp, name });
+  const loginWithNeon = async (neonToken) => {
+    const res = await api.post('/auth/neon', { token: neonToken });
     saveSession(res.data.token, res.data.user);
     return res.data.user;
   };
 
   const logout = () => {
     api.post('/auth/logout').catch(() => {});
+    neonAuthClient?.signOut?.().catch(() => {});
     localStorage.removeItem('kb_token');
     localStorage.removeItem('kb_user');
     setToken(null);
@@ -73,8 +70,7 @@ export function AuthProvider({ children }) {
         isAdmin: user?.role === 'ADMIN',
         login,
         signup,
-        requestOtp,
-        verifyOtp,
+        loginWithNeon,
         logout,
       }}
     >

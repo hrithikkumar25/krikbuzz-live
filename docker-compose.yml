@@ -1,61 +1,26 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: krikbuzz-postgres
-    environment:
-      POSTGRES_DB: krikbuzz
-      POSTGRES_USER: ${DATABASE_USERNAME:-krikbuzz}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-krikbuzz_dev_password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-krikbuzz} -d krikbuzz"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    container_name: krikbuzz-redis
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: krikbuzz-backend
-    depends_on:
-      postgres:
-        condition: service_healthy
+    env_file:
+      - .env
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/krikbuzz
-      DATABASE_USERNAME: ${DATABASE_USERNAME:-krikbuzz}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-krikbuzz_dev_password}
+      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_USERNAME: ${DATABASE_USERNAME}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:-krikbuzz-live-super-secret-jwt-key-change-this-in-production-2026-minimum-64-chars}
       ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-admin@krikbuzz.live}
       ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-ChangeMeAdmin123!}
       ADMIN_BOOTSTRAP_NAME: ${ADMIN_BOOTSTRAP_NAME:-Krikbuzz Admin}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_AUTH: ${SMTP_AUTH:-true}
-      SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS_ENABLE:-true}
-      MAIL_FROM: ${MAIL_FROM:-${SMTP_FROM:-noreply@krikbuzz.live}}
-      REDIS_ENABLED: ${REDIS_ENABLED:-false}
-      REDIS_URL: redis://redis:6379
+      REDIS_ENABLED: ${REDIS_ENABLED:-true}
+      REDIS_URL: ${REDIS_URL}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       SIMULATOR_AUTO_START: ${SIMULATOR_AUTO_START:-true}
       SIMULATOR_INTERVAL_MS: ${SIMULATOR_INTERVAL_MS:-3000}
+      NEON_AUTH_URL: ${NEON_AUTH_URL:-}
     ports:
       - "8080:8080"
 
@@ -66,11 +31,9 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
         VITE_WS_BASE_URL: ${VITE_WS_BASE_URL:-ws://localhost:8080}
+        VITE_NEON_AUTH_URL: ${NEON_AUTH_URL:-}
     container_name: krikbuzz-frontend
     depends_on:
       - backend
     ports:
       - "5173:80"
-
-volumes:
-  postgres_data:
