@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -28,6 +29,9 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -63,6 +67,9 @@ class CricketSimulatorTest {
 
     @Autowired
     private PredictionRepository predictionRepository;
+
+    @SpyBean
+    private live.krikbuzz.repository.InningsRepository inningsRepository;
 
     @BeforeEach
     void resetDemo() {
@@ -162,5 +169,32 @@ class CricketSimulatorTest {
                 "demo", fan, new PredictionDtos.PlacePredictionRequest(1, 2, "0-5")
         );
         assertThat(pred.over()).isEqualTo(2);
+    }
+
+    @Test
+    void failedResetRollsBackAtomicallyWithoutLosingDeliveriesOrPredictions() {
+        User fan = new User();
+        fan.setEmail("rollback@example.com");
+        fan.setName("Rollback Fan");
+        fan.setPasswordHash(passwordEncoder.encode("pass123"));
+        fan.setRole(Role.FAN);
+        fan = userRepository.save(fan);
+
+        predictionService.placePrediction("demo", fan, new PredictionDtos.PlacePredictionRequest(1, 1, "6-10"));
+        simulatorService.stepMatch("demo", CricketOutcome.runs(4));
+
+        assertThat(deliveryRepository.findByMatchIdOrderBySeqNoAsc("demo")).hasSize(1);
+        assertThat(predictionRepository.findByMatchIdAndUserIdOrderByCreatedAtDesc("demo", fan.getId())).hasSize(1);
+
+        doThrow(new RuntimeException("Simulated DB failure during reset"))
+                .when(inningsRepository).save(any());
+
+        assertThatThrownBy(() -> simulatorService.controlSimulator("demo", "RESET"))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Simulated DB failure");
+
+        // Transaction rolled back completely: deliveries and predictions remain intact
+        assertThat(deliveryRepository.findByMatchIdOrderBySeqNoAsc("demo")).hasSize(1);
+        assertThat(predictionRepository.findByMatchIdAndUserIdOrderByCreatedAtDesc("demo", fan.getId())).hasSize(1);
     }
 }

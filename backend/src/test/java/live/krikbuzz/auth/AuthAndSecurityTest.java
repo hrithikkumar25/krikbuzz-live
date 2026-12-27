@@ -96,5 +96,16 @@ class AuthAndSecurityTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.matches").isArray());
+
+        // Duplicate email signup must be rejected with 409 Conflict
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson))
+                .andExpect(status().isConflict());
+
+        // Invalid JWT must be rejected on protected endpoints with 401 Unauthorized
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer invalid.jwt.token"))
+                .andExpect(status().isUnauthorized());
     }
 }
