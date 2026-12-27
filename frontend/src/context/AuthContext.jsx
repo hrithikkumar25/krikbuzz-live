@@ -56,12 +56,6 @@ export function AuthProvider({ children }) {
     return res.data.user;
   };
 
-  const loginWithGoogle = async (idToken) => {
-    const res = await api.post('/auth/google', { idToken });
-    saveSession(res.data.token, res.data.user);
-    return res.data.user;
-  };
-
   const logout = () => {
     api.post('/auth/logout').catch(() => {});
     localStorage.removeItem('kb_token');
@@ -81,7 +75,6 @@ export function AuthProvider({ children }) {
         signup,
         requestOtp,
         verifyOtp,
-        loginWithGoogle,
         logout,
       }}
     >

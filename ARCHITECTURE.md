@@ -11,7 +11,7 @@
 
 ## 2. Backend Module Structure (`live.krikbuzz`)
 
-- `auth`: `AuthController`, `AuthService`, `JwtService`, `JwtAuthFilter`, `AuthDtos`, `OtpToken`, `OtpTokenRepository` (JWT, Email OTP, Google ID token verification)
+- `auth` (layered across `controller`, `service`, `repository`, `entity`, `security`, `integration`): `AuthController`, `AuthService`, `JwtService`, `JwtAuthFilter`, `EmailService`, `OtpToken`, `OtpTokenRepository` (JWT + passwordless Email OTP with 5-min expiry, 30s cooldown, and 5-attempt lockout)
 - `user`: `User`, `Role` (`FAN`, `ADMIN`), `UserRepository`, `UserDto`, `UserController`
 - `team` & `player`: `Team`, `Player`, `PlayerService`, `PlayerController`, repositories seeded via Flyway `V2__seed_demo_match.sql`
 - `match` & `innings`: `Match`, `Innings`, `MatchService`, `MatchController`, `MatchDtos`
@@ -55,7 +55,7 @@
 ## 6. API Endpoint Contract
 
 - **Health:** `GET /api/health` -> `{"status":"ok"}`
-- **Auth:** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, `POST /api/auth/google`
+- **Auth:** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`
 - **Users:** `GET /api/users/me`, `GET /api/users/me/stats`
 - **Matches & Stats:** `GET /api/matches`, `GET /api/matches/{id}`, `GET /api/matches/{id}/scoreboard`, `GET /api/matches/{id}/balls?since={seq}`, `GET /api/matches/{id}/scorecard`, `GET /api/matches/{id}/stats`, `GET /api/matches/{id}/timeline`, `GET /api/matches/{id}/moments`
 - **Players:** `GET /api/players`, `GET /api/players/{id}`

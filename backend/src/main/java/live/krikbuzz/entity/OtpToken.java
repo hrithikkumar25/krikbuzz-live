@@ -23,6 +23,9 @@ public class OtpToken {
     @Column(nullable = false)
     private boolean used = false;
 
+    @Column(nullable = false)
+    private int attempts = 0;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -35,5 +38,7 @@ public class OtpToken {
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public boolean isUsed() { return used; }
     public void setUsed(boolean used) { this.used = used; }
+    public int getAttempts() { return attempts; }
+    public void setAttempts(int attempts) { this.attempts = attempts; }
     public Instant getCreatedAt() { return createdAt; }
 }

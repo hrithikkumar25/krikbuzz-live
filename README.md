@@ -8,7 +8,7 @@ Krikbuzz Live is a full-stack real-time cricket match centre built with **Java 2
 
 ## Features Implemented
 
-- **Authentication & RBAC:** JWT Bearer authentication, BCrypt password hashing, `FAN` and `ADMIN` roles enforced by Spring Security (`SecurityConfig` + `@PreAuthorize`), environment-driven initial admin provisioning, **Email One-Time Password (OTP)** login (`POST /api/auth/otp/request`, `POST /api/auth/otp/verify`), and **Google Sign-In** (`POST /api/auth/google`).
+- **Authentication & RBAC:** JWT Bearer authentication, BCrypt password hashing, `FAN` and `ADMIN` roles enforced by Spring Security (`SecurityConfig` + `@PreAuthorize`), environment-driven initial admin provisioning, and **passwordless Email OTP** login (`POST /api/auth/otp/request`, `POST /api/auth/otp/verify`) with 5-minute expiry, 30-second resend cooldown, and 5-attempt lockout.
 - **Live Cricket Match Centre:** Real-time scoreboard, current striker/non-striker, bowler figures, partnership, last 6 deliveries, run rate, required run rate, win probability estimate, full batting/bowling scorecard with Fall of Wickets, and Recharts over-by-over statistics—all calculated from persisted deliveries.
 - **3D Stadium & CV Analytics Arena (`3D ARENA` tab):** Three.js / React Three Fiber PBR cricket stadium with 6 broadcast camera angles and glowing ball-tracking trajectory & landing-zone overlays (clearly labeled as simulated visual estimates derived from persisted deliveries), plus a `GLTFLoader` skeletal rig slot for optional `.glb` athlete models.
 - **Player Profiles:** Live player batting, bowling, and impact telemetry (`GET /api/players`, `GET /api/players/{id}`) accessible from Trending Players, Match Centre, and Scorecard.
@@ -60,7 +60,16 @@ Copy `.env.example` to `.env` (and `frontend/.env.example` to `frontend/.env` fo
 | `ADMIN_BOOTSTRAP_NAME` | Initial admin display name | `Krikbuzz Admin` |
 | `GEMINI_API_KEY` | Google Gemini API key (optional; deterministic fallback if unset) | `your-gemini-api-key-here` |
 | `GEMINI_MODEL` | Gemini model name | `gemini-2.0-flash` |
-| `GOOGLE_CLIENT_ID` | Google OAuth Web Client ID for backend ID token verification | `your-google-client-id.apps.googleusercontent.com` |
+| `SMTP_HOST` | SMTP server host (e.g., `smtp.gmail.com`) | Empty (required for Email OTP) |
+| `SMTP_PORT` | SMTP server port | `587` |
+| `SMTP_USERNAME` | SMTP username / Gmail address | Empty (required for Email OTP) |
+| `SMTP_PASSWORD` | Gmail App Password (16 chars, never commit real secrets) | Empty (required for Email OTP) |
+| `SMTP_AUTH` | Enable SMTP authentication | `true` |
+| `SMTP_STARTTLS_ENABLE` | Enable STARTTLS encryption | `true` |
+| `MAIL_FROM` | Sender email address for OTPs (falls back to `SMTP_USERNAME`) | `noreply@krikbuzz.live` |
+| `OTP_EXPIRY_SECONDS` | OTP validity window in seconds | `300` |
+| `OTP_COOLDOWN_SECONDS` | Minimum seconds between OTP resend requests | `30` |
+| `OTP_MAX_ATTEMPTS` | Max wrong OTP attempts before lockout | `5` |
 | `REDIS_ENABLED` | Enable Redis config | `false` |
 | `REDIS_URL` | Redis connection URL | `redis://localhost:6379` |
 | `FRONTEND_URL` | Allowed CORS origin(s) | `http://localhost:5173` |
@@ -69,7 +78,6 @@ Copy `.env.example` to `.env` (and `frontend/.env.example` to `frontend/.env` fo
 | `SIMULATOR_INTERVAL_MS` | Simulator tick interval in ms | `3000` |
 | `VITE_API_BASE_URL` | Frontend API base URL (leave empty in dev to use Vite proxy) | `http://localhost:8080` (Docker) / empty (dev) |
 | `VITE_WS_BASE_URL` | Frontend WebSocket base URL (leave empty in dev to use Vite proxy) | `ws://localhost:8080` (Docker) / empty (dev) |
-| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Web Client ID for Google Identity Services | `your-google-client-id.apps.googleusercontent.com` |
 
 ---
 
@@ -85,6 +93,7 @@ Copy `.env.example` to `.env` (and `frontend/.env.example` to `frontend/.env` fo
    - `V2__seed_demo_match.sql`: Seeds 4 teams (`IND`, `AUS`, `ENG`, `RSA`), 28 players, the `demo` live match + Innings 1, and 2 upcoming/completed demo fixtures.
    - `V3__otp_and_oauth.sql`: Creates `otp_tokens` table for Email OTP authentication.
    - `V4__match_last_seq.sql`: Adds `last_seq_no` column to `matches` so WebSocket delivery sequence numbers remain strictly increasing across demo restarts.
+   - `V5__otp_attempts.sql`: Adds `attempts` column to `otp_tokens` to enforce OTP verification attempt limits.
 
 ---
 
@@ -122,7 +131,7 @@ docker compose up --build
 ## API & WebSocket Contract
 
 - **Health:** `GET /api/health` → `{"status":"ok"}`
-- **Auth:** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, `POST /api/auth/google`
+- **Auth:** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`
 - **Matches & Replay:** `GET /api/matches`, `GET /api/matches/{id}/scoreboard`, `GET /api/matches/{id}/balls?since={seq}`, `GET /api/matches/{id}/scorecard`, `GET /api/matches/{id}/stats`, `GET /api/matches/{id}/timeline`, `GET /api/matches/{id}/moments`
 - **Predictions & Leaderboard:** `POST /api/matches/{id}/predictions`, `GET /api/matches/{id}/leaderboard`, `GET /api/leaderboard`
 - **Fan Zone & AI:** `POST /api/matches/{id}/chat`, `POST /api/matches/{id}/reactions`, `POST /api/matches/{id}/commentary`, `POST /api/matches/{id}/ask` → `{"answer":"..."}`, `GET /api/matches/{id}/insights`
@@ -154,13 +163,13 @@ npm run build
 
 - Optional photorealistic `.glb` athlete models (`frontend/public/models/{bowler,batsman,fielder}.glb`) are not included; the 3D Arena renders the PBR stadium and CV ball-tracking overlays without cartoon substitutes.
 - Live Gemini AI responses require `GEMINI_API_KEY` (graceful deterministic fallback is active when unset).
-- Live Google Sign-In requires `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`.
+- Real Email OTP dispatch requires `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS_ENABLE`, and `MAIL_FROM` (when SMTP is not configured or fails authentication/transport, `POST /api/auth/otp/request` returns HTTP `503`/`502` and never pretends an email was sent).
 - Redis Pub/Sub cross-instance scaling, Offline PWA, and Voice Ask Match are not implemented.
 
 ---
 
 ## Deployment Guide
 
-- **Frontend (Vercel):** Deploy `frontend/` with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`. Set `VITE_API_BASE_URL`, `VITE_WS_BASE_URL`, and `VITE_GOOGLE_CLIENT_ID`.
-- **Backend (Railway / Render):** Deploy `backend/` using `backend/Dockerfile`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, and `FRONTEND_URL`. Ensure WebSocket support is enabled.
-- **Database:** Managed PostgreSQL (Neon, Supabase, Railway Postgres, or Render Postgres). Flyway runs `V1`–`V4` automatically on startup.
+- **Frontend (Vercel):** Deploy `frontend/` with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`. Set `VITE_API_BASE_URL` and `VITE_WS_BASE_URL`.
+- **Backend (Railway / Render):** Deploy `backend/` using `backend/Dockerfile`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `GEMINI_API_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS_ENABLE`, `MAIL_FROM`, and `FRONTEND_URL`. Ensure WebSocket support is enabled.
+- **Database:** Managed PostgreSQL (Neon, Supabase, Railway Postgres, or Render Postgres). Flyway runs `V1`–`V5` automatically on startup.

@@ -1,7 +1,5 @@
 package live.krikbuzz.dto.request;
 
-import live.krikbuzz.entity.User;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -53,10 +51,5 @@ public class AuthDtos {
             String otp,
 
             String name
-    ) {}
-
-    public record GoogleLoginRequest(
-            @NotBlank(message = "Google ID token is required")
-            String idToken
     ) {}
 }

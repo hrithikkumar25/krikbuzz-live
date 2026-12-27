@@ -1,33 +1,22 @@
 package live.krikbuzz.service;
 
 import live.krikbuzz.dto.request.AuthDtos;
+import live.krikbuzz.dto.response.UserDto;
 import live.krikbuzz.entity.OtpToken;
-import live.krikbuzz.repository.OtpTokenRepository;
-import live.krikbuzz.security.JwtService;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import live.krikbuzz.exception.ApiException;
 import live.krikbuzz.entity.Role;
 import live.krikbuzz.entity.User;
-import live.krikbuzz.dto.response.UserDto;
+import live.krikbuzz.exception.ApiException;
+import live.krikbuzz.integration.EmailService;
+import live.krikbuzz.repository.OtpTokenRepository;
 import live.krikbuzz.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import live.krikbuzz.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -35,31 +24,35 @@ import java.util.UUID;
 @Service
 public class AuthService {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final OtpTokenRepository otpTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final ObjectMapper objectMapper;
-    private final String googleClientId;
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final EmailService emailService;
+    private final long expirySeconds;
+    private final long cooldownSeconds;
+    private final int maxAttempts;
 
     public AuthService(
             UserRepository userRepository,
             OtpTokenRepository otpTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            ObjectMapper objectMapper,
-            @Value("${krikbuzz.google.client-id:}") String googleClientId
+            EmailService emailService,
+            @Value("${krikbuzz.otp.expiry-seconds:300}") long expirySeconds,
+            @Value("${krikbuzz.otp.cooldown-seconds:30}") long cooldownSeconds,
+            @Value("${krikbuzz.otp.max-attempts:5}") int maxAttempts
     ) {
         this.userRepository = userRepository;
         this.otpTokenRepository = otpTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.objectMapper = objectMapper;
-        this.googleClientId = googleClientId != null ? googleClientId.trim() : "";
+        this.emailService = emailService;
+        this.expirySeconds = expirySeconds;
+        this.cooldownSeconds = cooldownSeconds;
+        this.maxAttempts = maxAttempts;
     }
 
     @Transactional
@@ -97,24 +90,48 @@ public class AuthService {
     @Transactional
     public Map<String, Object> requestOtp(AuthDtos.OtpRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
+
+        otpTokenRepository.findTopByEmailIgnoreCaseOrderByCreatedAtDesc(normalizedEmail).ifPresent(latest -> {
+            Instant allowedAt = latest.getCreatedAt().plusSeconds(cooldownSeconds);
+            if (allowedAt.isAfter(Instant.now())) {
+                long waitSeconds = Math.max(1, allowedAt.getEpochSecond() - Instant.now().getEpochSecond());
+                throw new ApiException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "OTP_COOLDOWN",
+                        "Please wait " + waitSeconds + "s before requesting another OTP."
+                );
+            }
+        });
+
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
 
         OtpToken token = new OtpToken();
         token.setEmail(normalizedEmail);
         token.setOtpHash(passwordEncoder.encode(code));
-        token.setExpiresAt(Instant.now().plusSeconds(300));
+        token.setExpiresAt(Instant.now().plusSeconds(expirySeconds));
         token.setUsed(false);
+        token.setAttempts(0);
         otpTokenRepository.save(token);
 
-        log.info("OTP generated for {} -> {} (expires in 5 minutes)", normalizedEmail, code);
+        boolean emailed = emailService.sendOtpEmail(normalizedEmail, code, (int) Math.max(1, expirySeconds / 60));
+        if (!emailed) {
+            throw new ApiException(
+                    HttpStatus.BAD_GATEWAY,
+                    "EMAIL_DELIVERY_FAILED",
+                    "Email delivery failed. Please try again later."
+            );
+        }
+
         return Map.of(
                 "status", "sent",
-                "message", "6-digit OTP generated (check backend console log if SMTP is not configured)",
-                "expiresInSeconds", 300
+                "delivery", "EMAIL",
+                "message", "OTP sent successfully.",
+                "expiresInSeconds", expirySeconds,
+                "cooldownSeconds", cooldownSeconds
         );
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public AuthDtos.AuthResponse verifyOtp(AuthDtos.OtpVerifyRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
         OtpToken otpToken = otpTokenRepository
@@ -122,10 +139,32 @@ public class AuthService {
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "OTP_NOT_FOUND", "No active OTP found for this email"));
 
         if (otpToken.getExpiresAt().isBefore(Instant.now())) {
+            otpToken.setUsed(true);
+            otpTokenRepository.save(otpToken);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "OTP_EXPIRED", "OTP has expired. Please request a new one.");
         }
+
+        if (otpToken.getAttempts() >= maxAttempts) {
+            otpToken.setUsed(true);
+            otpTokenRepository.save(otpToken);
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_MAX_ATTEMPTS", "Maximum OTP attempts exceeded. Please request a new OTP.");
+        }
+
         if (!passwordEncoder.matches(request.otp().trim(), otpToken.getOtpHash())) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_OTP", "Invalid OTP code");
+            int nextAttempts = otpToken.getAttempts() + 1;
+            otpToken.setAttempts(nextAttempts);
+            if (nextAttempts >= maxAttempts) {
+                otpToken.setUsed(true);
+            }
+            otpTokenRepository.save(otpToken);
+            int remaining = Math.max(0, maxAttempts - nextAttempts);
+            throw new ApiException(
+                    HttpStatus.UNAUTHORIZED,
+                    "INVALID_OTP",
+                    remaining > 0
+                            ? "Invalid OTP code. " + remaining + " attempt(s) remaining."
+                            : "Maximum OTP attempts exceeded. Please request a new OTP."
+            );
         }
 
         otpToken.setUsed(true);
@@ -143,50 +182,5 @@ public class AuthService {
 
         String jwt = jwtService.generateToken(user);
         return new AuthDtos.AuthResponse(jwt, UserDto.from(user));
-    }
-
-    @Transactional
-    public AuthDtos.AuthResponse loginWithGoogle(AuthDtos.GoogleLoginRequest request) {
-        try {
-            String url = "https://oauth2.googleapis.com/tokeninfo?id_token="
-                    + URLEncoder.encode(request.idToken(), StandardCharsets.UTF_8);
-            HttpRequest httpReq = HttpRequest.newBuilder()
-                    .uri(URI.create(url))
-                    .timeout(Duration.ofSeconds(5))
-                    .GET()
-                    .build();
-            HttpResponse<String> response = httpClient.send(httpReq, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw new ApiException(HttpStatus.UNAUTHORIZED, "GOOGLE_TOKEN_INVALID", "Invalid Google ID token");
-            }
-            JsonNode root = objectMapper.readTree(response.body());
-            String email = root.path("email").asText("").trim().toLowerCase();
-            boolean emailVerified = "true".equalsIgnoreCase(root.path("email_verified").asText(""));
-            String aud = root.path("aud").asText("");
-            String name = root.path("name").asText("Google Fan").trim();
-
-            if (email.isEmpty() || !emailVerified) {
-                throw new ApiException(HttpStatus.UNAUTHORIZED, "GOOGLE_EMAIL_UNVERIFIED", "Google email is not verified");
-            }
-            if (!googleClientId.isEmpty() && !googleClientId.equals(aud)) {
-                throw new ApiException(HttpStatus.UNAUTHORIZED, "GOOGLE_AUDIENCE_MISMATCH", "Google token audience mismatch");
-            }
-
-            User user = userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
-                User u = new User();
-                u.setEmail(email);
-                u.setName(name.isEmpty() ? "Google Fan" : name);
-                u.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
-                u.setRole(Role.FAN);
-                return userRepository.save(u);
-            });
-
-            String jwt = jwtService.generateToken(user);
-            return new AuthDtos.AuthResponse(jwt, UserDto.from(user));
-        } catch (ApiException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "GOOGLE_VERIFY_FAILED", "Could not verify Google token");
-        }
     }
 }
