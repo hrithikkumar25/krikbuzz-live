@@ -26,6 +26,7 @@ export default function LoginPage() {
       setLoading(true);
       setError('');
       try {
+        let jwtToken = null;
         let sessionToken = null;
 
         if (verifier) {
@@ -37,24 +38,41 @@ export default function LoginPage() {
               headers: { Accept: 'application/json' },
             }
           );
+          jwtToken = resp.headers.get('set-auth-jwt');
           if (resp.ok) {
             const payload = await resp.json();
             sessionToken = payload?.session?.token || null;
           }
         }
 
-        if (!sessionToken) {
+        if (!jwtToken) {
+          const tokenResp = await fetch(`${neonAuthUrl}/token`, {
+            method: 'GET',
+            credentials: 'include',
+            headers: {
+              Accept: 'application/json',
+              ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+            },
+          });
+          if (tokenResp.ok) {
+            const tokenPayload = await tokenResp.json();
+            jwtToken = tokenPayload?.token || null;
+          }
+        }
+
+        if (!jwtToken && !sessionToken) {
           const res = await neonAuthClient.getSession();
           sessionToken = res?.data?.session?.token || null;
         }
 
-        if (!sessionToken) {
+        const authToken = jwtToken || sessionToken;
+        if (!authToken) {
           throw new Error(
             'Could not retrieve Google session from Neon Auth. Ensure this URL is added to Neon Auth Trusted Domains and third-party cookies are allowed.'
           );
         }
 
-        await loginWithNeon(sessionToken);
+        await loginWithNeon(authToken);
         if (!cancelled) {
           addToast('Signed in with Google!', 'success');
           navigate('/matches/demo', { replace: true });
