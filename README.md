@@ -1,175 +1,363 @@
-# KRIKBUZZ LIVE — The Pulse of Cricket
 
-**Core positioning:** Live Cricket + AI Intelligence + Fan-Powered Experience.
+# 🏏 Krikbuzz Live — The Pulse of Cricket
 
-Krikbuzz Live is a full-stack real-time cricket match centre built with **Java 21 + Spring Boot 3**, **PostgreSQL + Flyway**, **Native WebSockets** (with sequence-based event replay), **Google Gemini AI**, and **React + Vite + Tailwind CSS + Three.js**.
+<p align="center">
+  <strong>Live Cricket • AI Intelligence • Real-Time Fan Experience</strong>
+</p>
 
----
+<p align="center">
+  <a href="https://krikbuzz-live-phi-ten.vercel.app/">🌐 Live Demo</a> •
+  <a href="https://github.com/hrithikkumar25/krikbuzz-live">💻 GitHub Repository</a>
+</p>
 
-## Features Implemented
+Krikbuzz Live is a full-stack, real-time cricket match centre designed to deliver an interactive cricket experience through live score updates, ball-by-ball commentary, AI-powered match insights, predictions, leaderboards, and fan engagement.
 
-- **Authentication & RBAC:** JWT Bearer authentication, BCrypt password hashing, `FAN` and `ADMIN` roles enforced by Spring Security (`SecurityConfig` + `@PreAuthorize`), environment-driven initial admin provisioning, and **passwordless Email OTP** login (`POST /api/auth/otp/request`, `POST /api/auth/otp/verify`) with 5-minute expiry, 30-second resend cooldown, and 5-attempt lockout.
-- **Live Cricket Match Centre:** Real-time scoreboard, current striker/non-striker, bowler figures, partnership, last 6 deliveries, run rate, required run rate, win probability estimate, full batting/bowling scorecard with Fall of Wickets, and Recharts over-by-over statistics—all calculated from persisted deliveries.
-- **3D Stadium & CV Analytics Arena (`3D ARENA` tab):** Three.js / React Three Fiber PBR cricket stadium with 6 broadcast camera angles and glowing ball-tracking trajectory & landing-zone overlays (clearly labeled as simulated visual estimates derived from persisted deliveries), plus a `GLTFLoader` skeletal rig slot for optional `.glb` athlete models.
-- **Player Profiles:** Live player batting, bowling, and impact telemetry (`GET /api/players`, `GET /api/players/{id}`) accessible from Trending Players, Match Centre, and Scorecard.
-- **Ball-by-Ball Match Simulator (`demo`):** Runs every 3 seconds (`@Scheduled`), persists every delivery to PostgreSQL with strictly increasing `seq_no`, handles legal balls, wides, no-balls, byes/leg-byes, wickets, strike rotation, over completion, innings transitions, and automatic demo loop restart after completion via `MatchResetService`.
-- **Real-Time WebSocket Engine (`/ws?matchId=demo&since=0`):** Broadcasts `{"type":"ball","seq":...}`, `AI_COMMENTARY`, `CHAT`, `REACTION`, `PREDICTION_SETTLED`, `FAN_COMMENTARY`, `COMMENTARY_VOTE`, and `MATCH_RESET` events; replays missed deliveries in ascending `seq` order on reconnect.
-- **Prediction Arena & Leaderboard:** Over-by-over run bucket predictions (`0-5`, `6-10`, `11+`), automatic lock when an over starts, exact (10 pts) / adjacent (3 pts) scoring, and global/match leaderboards.
-- **Fan Zone:** Live AI-moderated chat (max 5 msgs / 10s, HTTP 422 on abuse), Stadium Roar Meter (`FIRE`, `SHOCK`, `HEART`, `LAUGH`, `SLEEPY` + Crowd Pulse %), and Fan Commentary Battle with single-vote enforcement.
-- **Match Time Machine:** Scrub through any persisted delivery sequence number (including deep-linking from Most Exciting Moments) to inspect exact historical score, commentary, and match situation.
-- **AI Match Intelligence Centre:** Asynchronous Gemini ball commentary (`@Async`), Ask the Match grounded in PostgreSQL context, deterministic Hidden Hero Detector, and AI Match Summary with graceful fallback when `GEMINI_API_KEY` is unset or unavailable.
+Built using Java, Spring Boot, React, PostgreSQL, WebSockets, and Google Gemini AI, the platform combines real-time match simulation with intelligent cricket analytics.
+
+> **Note:** The deployed frontend is available on Vercel. Full production functionality requires the backend and database to be deployed and connected.
 
 ---
 
-## Tech Stack
+## ✨ Key Features
 
-- **Frontend:** React 18, Vite, Tailwind CSS, React Router, Axios, Framer Motion, Recharts, Lucide React, Three.js (`@react-three/fiber`, `@react-three/drei`)
-- **Backend:** Java 21, Spring Boot 3.3.5, Spring Security, Spring Data JPA, Hibernate, Flyway, JJWT, Spring WebSocket
-- **Database:** PostgreSQL 16 / 18 (H2 in PostgreSQL mode for automated tests)
-- **AI:** Google Gemini API (`gemini-2.0-flash`)
-- **Infrastructure:** Docker, Docker Compose, Nginx
+### 🏟️ Live Cricket Match Centre
+- Real-time cricket scoreboard.
+- Ball-by-ball match updates.
+- Batting and bowling scorecards.
+- Run rate and required run rate.
+- Partnership and fall of wickets.
+- Over-by-over match statistics.
+
+### ⚡ Real-Time Match Engine
+- Spring Boot scheduled cricket simulator.
+- Automatic delivery generation every 3 seconds.
+- Persistent delivery history.
+- Native WebSocket communication.
+- Sequence-based event replay after reconnection.
+- Automatic demo match restart.
+
+### 🤖 AI-Powered Match Intelligence
+- AI-generated ball commentary using Google Gemini.
+- Ask the Match conversational interface.
+- Match insights based on persisted match data.
+- AI match summaries with fallback responses.
+
+### 🎯 Prediction Arena
+- Predict runs for upcoming overs.
+- Three prediction buckets: 0–5, 6–10, and 11+.
+- Automatic prediction locking.
+- Exact and adjacent prediction scoring.
+- Live leaderboard.
+
+### 💬 Fan Zone
+- Real-time fan chat.
+- AI-based message moderation.
+- Rate limiting.
+- Stadium reaction meter.
+- Fan commentary and voting.
+
+### 🔐 Authentication & Security
+- JWT-based authentication.
+- BCrypt password hashing.
+- Role-based access control (FAN / ADMIN).
+- Passwordless Email OTP authentication.
+- Protected backend endpoints.
+
+### 🎮 Interactive 3D Stadium
+- Three-dimensional cricket stadium.
+- Multiple broadcast camera angles.
+- Ball trajectory visualization.
+- Simulated ball-tracking overlays.
 
 ---
 
-## Prerequisites
+## 🛠️ Technology Stack
 
-For **Docker Compose**:
-- Docker Desktop (includes Docker Engine + Docker Compose)
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Vite, Tailwind CSS |
+| UI & Animation | Framer Motion, Lucide React |
+| 3D Visualization | Three.js, React Three Fiber |
+| Charts | Recharts |
+| Backend | Java 21, Spring Boot 3.3.5 |
+| Security | Spring Security, JWT, BCrypt |
+| Database | PostgreSQL |
+| ORM | Spring Data JPA, Hibernate |
+| Database Migration | Flyway |
+| Real-Time | Native WebSockets |
+| AI Integration | Google Gemini API |
+| Build & Deployment | Maven, Docker, Docker Compose, Vercel |
 
-For **Manual Local Run**:
-- Java 21 (JDK 21)
-- Apache Maven 3.9+
-- Node.js 18+ / 20+ and npm
+---
+
+## 🏗️ Architecture
+
+```text
+                 USER
+                   |
+                   v
+          React + Vite Frontend
+                   |
+           REST API / WebSocket
+                   |
+                   v
+          Spring Boot Backend
+                   |
+       +-----------+-----------+
+       |           |           |
+       v           v           v
+    Security    Simulator   AI Service
+       |           |           |
+       +-----------+-----------+
+                   |
+                   v
+               PostgreSQL
+                   |
+                   v
+           Persistent Match Data
+```
+
+---
+
+## 📁 Project Structure
+
+```text
+krikbuzz-live/
+│
+├── backend/
+│   ├── src/main/java/
+│   │   └── live/krikbuzz/
+│   │       ├── config/
+│   │       ├── controller/
+│   │       ├── dto/
+│   │       ├── entity/
+│   │       ├── exception/
+│   │       ├── repository/
+│   │       ├── security/
+│   │       ├── service/
+│   │       ├── simulator/
+│   │       └── websocket/
+│   │
+│   └── src/main/resources/
+│       └── db/migration/
+│
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── hooks/
+│       └── services/
+│
+├── docs/
+├── .env.example
+├── ARCHITECTURE.md
+├── docker-compose.yml
+└── README.md
+```
+
+---
+
+## ⚙️ Getting Started
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Java 21
+- Maven 3.9+
+- Node.js 18+
 - PostgreSQL 16 or 18
+- Git
+- Docker Desktop (optional)
 
----
+### 1. Clone the Repository
 
-## Environment Variables
+```bash
+git clone https://github.com/hrithikkumar25/krikbuzz-live.git
 
-Copy `.env.example` to `.env` (and `frontend/.env.example` to `frontend/.env` for local Vite development):
+cd krikbuzz-live
+```
 
-| Variable | Description | Default / Placeholder |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/krikbuzz` |
-| `DATABASE_USERNAME` | PostgreSQL username | `krikbuzz` |
-| `DATABASE_PASSWORD` | PostgreSQL password | `krikbuzz_dev_password` |
-| `JWT_SECRET` | HMAC-SHA256 signing secret (64+ chars recommended) | Dev fallback in `application.yml` |
-| `JWT_EXPIRATION_MS` | JWT lifetime in milliseconds | `86400000` |
-| `ADMIN_BOOTSTRAP_EMAIL` | Initial admin email | `admin@krikbuzz.live` |
-| `ADMIN_BOOTSTRAP_PASSWORD` | Initial admin password (set to provision admin) | Empty (skipped if unset) |
-| `ADMIN_BOOTSTRAP_NAME` | Initial admin display name | `Krikbuzz Admin` |
-| `GEMINI_API_KEY` | Google Gemini API key (optional; deterministic fallback if unset) | `your-gemini-api-key-here` |
-| `GEMINI_MODEL` | Gemini model name | `gemini-2.0-flash` |
-| `SMTP_HOST` | SMTP server host (e.g., `smtp.gmail.com`) | Empty (required for Email OTP) |
-| `SMTP_PORT` | SMTP server port | `587` |
-| `SMTP_USERNAME` | SMTP username / Gmail address | Empty (required for Email OTP) |
-| `SMTP_PASSWORD` | Gmail App Password (16 chars, never commit real secrets) | Empty (required for Email OTP) |
-| `SMTP_AUTH` | Enable SMTP authentication | `true` |
-| `SMTP_STARTTLS_ENABLE` | Enable STARTTLS encryption | `true` |
-| `MAIL_FROM` | Sender email address for OTPs (falls back to `SMTP_USERNAME`) | `noreply@krikbuzz.live` |
-| `OTP_EXPIRY_SECONDS` | OTP validity window in seconds | `300` |
-| `OTP_COOLDOWN_SECONDS` | Minimum seconds between OTP resend requests | `30` |
-| `OTP_MAX_ATTEMPTS` | Max wrong OTP attempts before lockout | `5` |
-| `REDIS_ENABLED` | Enable Redis config | `false` |
-| `REDIS_URL` | Redis connection URL | `redis://localhost:6379` |
-| `FRONTEND_URL` | Allowed CORS origin(s) | `http://localhost:5173` |
-| `SIMULATOR_AUTO_START` | Auto-run `demo` simulator every 3s | `true` |
-| `SIMULATOR_AUTO_RESTART_DEMO` | Auto-restart `demo` match after completion | `true` |
-| `SIMULATOR_INTERVAL_MS` | Simulator tick interval in ms | `3000` |
-| `VITE_API_BASE_URL` | Frontend API base URL (leave empty in dev to use Vite proxy) | `http://localhost:8080` (Docker) / empty (dev) |
-| `VITE_WS_BASE_URL` | Frontend WebSocket base URL (leave empty in dev to use Vite proxy) | `ws://localhost:8080` (Docker) / empty (dev) |
+### 2. Configure Environment Variables
 
----
+Copy the environment example file:
 
-## Database Setup & Flyway Migrations
+**Windows PowerShell:**
 
-1. Create the PostgreSQL user and database (for manual local runs):
-   ```sql
-   CREATE USER krikbuzz WITH PASSWORD 'krikbuzz_dev_password';
-   CREATE DATABASE krikbuzz OWNER krikbuzz;
-   ```
-2. Flyway runs all migrations automatically on Spring Boot startup (`classpath:db/migration`):
-   - `V1__init_schema.sql`: Creates 14 core relational tables, foreign keys, unique constraints, and indexes.
-   - `V2__seed_demo_match.sql`: Seeds 4 teams (`IND`, `AUS`, `ENG`, `RSA`), 28 players, the `demo` live match + Innings 1, and 2 upcoming/completed demo fixtures.
-   - `V3__otp_and_oauth.sql`: Creates `otp_tokens` table for Email OTP authentication.
-   - `V4__match_last_seq.sql`: Adds `last_seq_no` column to `matches` so WebSocket delivery sequence numbers remain strictly increasing across demo restarts.
-   - `V5__otp_attempts.sql`: Adds `attempts` column to `otp_tokens` to enforce OTP verification attempt limits.
-
----
-
-## Running Locally (Windows PowerShell)
-
-### Option 1: Docker Compose (Recommended)
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build
 ```
-- Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:8080/api/health`
 
-### Option 2: Manual Local Run
-1. Start PostgreSQL and ensure the `krikbuzz` database exists.
-2. Start the Spring Boot backend:
-   ```powershell
-   $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
-   $env:DATABASE_USERNAME = "krikbuzz"
-   $env:DATABASE_PASSWORD = "krikbuzz_dev_password"
-   cd backend
-   mvn spring-boot:run
-   ```
-3. Start the React + Vite frontend:
-   ```powershell
-   cd frontend
-   Copy-Item .env.example .env
-   npm install
-   npm run dev -- --port 5173
-   ```
-4. Open `http://localhost:5173/`.
+**Linux / macOS:**
 
----
+```bash
+cp .env.example .env
+```
 
-## API & WebSocket Contract
+Configure the database, JWT, AI, and SMTP credentials in your local environment.
 
-- **Health:** `GET /api/health` → `{"status":"ok"}`
-- **Auth:** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`
-- **Matches & Replay:** `GET /api/matches`, `GET /api/matches/{id}/scoreboard`, `GET /api/matches/{id}/balls?since={seq}`, `GET /api/matches/{id}/scorecard`, `GET /api/matches/{id}/stats`, `GET /api/matches/{id}/timeline`, `GET /api/matches/{id}/moments`
-- **Predictions & Leaderboard:** `POST /api/matches/{id}/predictions`, `GET /api/matches/{id}/leaderboard`, `GET /api/leaderboard`
-- **Fan Zone & AI:** `POST /api/matches/{id}/chat`, `POST /api/matches/{id}/reactions`, `POST /api/matches/{id}/commentary`, `POST /api/matches/{id}/ask` → `{"answer":"..."}`, `GET /api/matches/{id}/insights`
-- **Admin (`ADMIN` role required):** `POST /api/matches/{id}/simulate`, `GET /api/admin/overview`
-- **WebSocket:** `WS /ws?matchId=demo&since=0`
-  - Ball events: `{"type":"ball","seq":123,"matchId":"demo","replay":false,"delivery":{...},"scoreboard":{...}}`
-  - Also broadcasts `AI_COMMENTARY`, `CHAT`, `REACTION`, `PREDICTION_SETTLED`, `FAN_COMMENTARY`, `COMMENTARY_VOTE`, and `MATCH_RESET`.
-  - **Simulator Behaviour:** Generates one delivery every 3 seconds (`SIMULATOR_INTERVAL_MS=3000`). When `"demo"` completes both innings, `MatchResetService` atomically resets deliveries/innings/predictions while preserving `users`, `chat_messages`, and strictly increasing `matches.last_seq_no`.
+> Never commit actual credentials or API keys to GitHub.
 
----
+### 3. Configure PostgreSQL
 
-## Running Tests & Builds (Windows PowerShell)
+Create the database user and database:
 
-### Backend (JUnit 5 + Mockito + Spring Boot Test)
-```powershell
+```sql
+CREATE USER krikbuzz WITH PASSWORD 'your_password';
+
+CREATE DATABASE krikbuzz OWNER krikbuzz;
+```
+
+Flyway automatically applies database migrations when the backend starts.
+
+### 4. Start the Backend
+
+```bash
 cd backend
+
+mvn spring-boot:run
+```
+
+Backend health endpoint:
+
+```text
+http://localhost:8080/api/health
+```
+
+### 5. Start the Frontend
+
+Open another terminal:
+
+```bash
+cd frontend
+
+npm install
+
+npm run dev -- --port 5173
+```
+
+Open the application:
+
+```text
+http://localhost:5173
+```
+
+---
+
+## 🔌 API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| POST | `/api/auth/signup` | User registration |
+| POST | `/api/auth/login` | User login |
+| POST | `/api/auth/otp/request` | Request email OTP |
+| POST | `/api/auth/otp/verify` | Verify email OTP |
+| GET | `/api/matches` | Fetch matches |
+| GET | `/api/matches/{id}/balls` | Ball-by-ball history |
+| GET | `/api/matches/{id}/scoreboard` | Match scoreboard |
+| POST | `/api/matches/{id}/predictions` | Submit prediction |
+| GET | `/api/matches/{id}/leaderboard` | Match leaderboard |
+| POST | `/api/matches/{id}/chat` | Send fan message |
+| POST | `/api/matches/{id}/ask` | Ask the Match |
+| POST | `/api/matches/{id}/simulate` | Admin match simulation |
+
+### WebSocket
+
+```text
+/ws?matchId=demo&since=0
+```
+
+The WebSocket engine broadcasts live ball events and other match activities. Reconnecting clients can replay missed deliveries using sequence numbers.
+
+---
+
+## 🧪 Testing
+
+### Backend Tests
+
+```bash
+cd backend
+
 mvn clean test -B
 ```
 
 ### Frontend Production Build
-```powershell
+
+```bash
 cd frontend
+
 npm run build
 ```
 
 ---
 
-## Known Limitations
+## 🚀 Deployment
 
-- Optional photorealistic `.glb` athlete models (`frontend/public/models/{bowler,batsman,fielder}.glb`) are not included; the 3D Arena renders the PBR stadium and CV ball-tracking overlays without cartoon substitutes.
-- Live Gemini AI responses require `GEMINI_API_KEY` (graceful deterministic fallback is active when unset).
-- Real Email OTP dispatch requires `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS_ENABLE`, and `MAIL_FROM` (when SMTP is not configured or fails authentication/transport, `POST /api/auth/otp/request` returns HTTP `503`/`502` and never pretends an email was sent).
-- Redis Pub/Sub cross-instance scaling, Offline PWA, and Voice Ask Match are not implemented.
+| Component | Platform | Status |
+|---|---|---|
+| Frontend | Vercel | Deployed |
+| Backend | Production hosting | Pending |
+| PostgreSQL | Production database | Pending |
+| WebSocket | Requires deployed backend | Pending |
+
+### 🌐 Live Frontend
+
+[https://krikbuzz-live-phi-ten.vercel.app/](https://krikbuzz-live-phi-ten.vercel.app/)
+
+The frontend requires a publicly accessible Spring Boot backend and production PostgreSQL database for complete functionality.
 
 ---
 
-## Deployment Guide
+## 🔒 Environment Configuration
 
-- **Frontend (Vercel):** Deploy `frontend/` with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`. Set `VITE_API_BASE_URL` and `VITE_WS_BASE_URL`.
-- **Backend (Railway / Render):** Deploy `backend/` using `backend/Dockerfile`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `GEMINI_API_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS_ENABLE`, `MAIL_FROM`, and `FRONTEND_URL`. Ensure WebSocket support is enabled.
-- **Database:** Managed PostgreSQL (Neon, Supabase, Railway Postgres, or Render Postgres). Flyway runs `V1`–`V5` automatically on startup.
+Important environment variables include:
+
+```env
+DATABASE_URL=
+DATABASE_USERNAME=
+DATABASE_PASSWORD=
+
+JWT_SECRET=
+
+GEMINI_API_KEY=
+
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USERNAME=
+SMTP_PASSWORD=
+
+FRONTEND_URL=
+
+VITE_API_BASE_URL=
+VITE_WS_BASE_URL=
+```
+
+Refer to `.env.example` for the complete configuration.
+
+---
+
+## 🔮 Future Improvements
+
+- Redis Pub/Sub for multi-instance real-time scaling.
+- Progressive Web App support.
+- Push notifications for wickets and match events.
+- Voice-enabled Ask the Match.
+- Real cricket data provider integration.
+
+---
+
+## 👨‍💻 Author
+
+**Hrithik Kumar**
+
+B.Tech — Computer Science & Engineering (Data Science)
+
+- GitHub: [hrithikkumar25](https://github.com/hrithikkumar25)
+
+---
+
+<p align="center">
+  <strong>Krikbuzz Live — Experience Every Ball. Understand Every Moment.</strong>
+</p>
